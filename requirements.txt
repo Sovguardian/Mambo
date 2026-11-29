@@ -1,0 +1,13 @@
+PyQt6>=6.7.0
+pymumble-rev>=0.1.0
+protobuf>=5.29.0
+sounddevice>=0.4.6
+soundfile>=0.12.1
+numpy>=1.26.0
+pynput>=1.7.6
+pyrnnoise>=0.3.0
+requests>=2.31.0
+Pillow>=10.1.0
+cryptography>=42.0.0
+keyring>=24.0.0
+pyogg>=0.6.14a1; sys_platform == "win32"  # ships opus.dll

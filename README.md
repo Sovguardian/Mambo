@@ -1,130 +1,131 @@
-# MAMBO
+# Mambo
 
-**A custom voice chat client built on the Mumble protocol.**
+Клиент Mumble на PyQt6 + QML: свой дизайн, страница канала с говорящими и чатом, встроенный локальный сервер, эмодзи-паки и вставки ссылок.
 
-Mambo brings its own interface, features and a few unusual ideas to the Mumble experience. Voice chat, text messaging, custom emoji packs, additional encryption, a built-in local server and more.
+## Установка (Windows 10/11, Python 3.12)
 
-**Version:** 0.5.0  
-**Platform:** Windows 10/11 (primary), Linux and macOS (with limitations)  
-**Languages:** English, Russian
+1. Поставь **Mumble** с галочкой *Server* (mumble.info) — нужен только для локального сервера. Если сервер у друга или в облаке, этот шаг не нужен.
+2. Зависимости:
+   ```
+   pip install -r requirements.txt
+   ```
+   | Пакет | Зачем |
+   |---|---|
+   | PyQt6 (≥ 6.7) | интерфейс, QML |
+   | pymumble-rev | протокол Mumble |
+   | sounddevice, numpy | микрофон и звук |
+   | soundfile | чтение wav/ogg/flac/mp3 (свой звук вместо шума шифрования) |
+   | pyrnnoise | шумоподавление RNNoise |
+   | pynput | глобальные горячие клавиши |
+   | Pillow | размеры картинок, APNG → WebP, генерация стартового пака |
+   | cryptography | клиентский сертификат |
+   | keyring | пароли в Windows Credential Manager |
+   | requests | вставки ссылок, публичный список серверов |
+   | pyogg (Windows) | приносит `opus.dll` |
+3. Запуск: `run.bat` или `python main.py`.
 
----
+Linux/macOS: `libopus` (`apt install libopus0` / `brew install opus`), PortAudio (`apt install libportaudio2`); сервер — пакет `mumble-server`.
 
-## Features
+## Свой сервер за минуту
 
-- **Voice chat** — Push-to-talk, voice activation, individual volume controls and automatic reconnection.
-- **Noise suppression** — Built-in RNNoise noise reduction and automatic gain control.
-- **Text chat** — Messages, private messages, emoji autocomplete and notifications.
-- **Custom emoji packs** — Import your own emoji collections. Packs are stored locally and do not require server synchronization.
-- **Media embeds** — Share images, GIFs, videos and webpage previews directly in chat.
-- **Additional encryption** — Encrypt text messages and voice communication between Mambo users.
-- **Statistics** — Keep track of your voice activity, messages, calls, favourite emoji and more.
-- **Achievements** — An achievement system with progress tracking and rarity levels.
-- **Local server** — Host your own Mumble server directly from Mambo, with built-in administration tools.
-- **Customizable interface** — Themes, accent colours, animations and other settings.
+1. В левой панели карточка **Локальный сервер** → **Запустить** (или «Настройки» для порта, пароля и т.д.). Файл сервера ищется сам, иначе укажи путь к `mumble-server.exe`.
+2. В настройках сервера — адреса для друзей, ссылка `mumble://`, кнопка «Узнать внешний IP», бэкап базы.
+3. Друзья вставляют ссылку или адрес на главной странице.
+   - **VPN** (Radmin, ZeroTier, Tailscale): дай им адрес из VPN и порт — больше ничего не нужно.
+   - **Интернет:** пробрось на роутере порт (по умолчанию 64738) **TCP и UDP**, разреши `mumble-server` в брандмауэре, дай внешний IP.
 
-## Installation
+SuperUser (пароль в настройках сервера) нужен для управления; **говорить он не может** (так устроен murmur), для звонка заходи обычным ником.
 
-### Requirements
+## Что есть
 
-- Windows 10 or Windows 11 (recommended).
-- Python 3.12.0.
+**Интерфейс**
+- Главная (быстрое подключение, локальный сервер, недавние, клавиши) и страница канала: говорящие карточками сверху, чат ниже. Высота голосовой панели тянется, панель сворачивается.
+- Дерево каналов с людьми: твой канал и ты выделены, говорящие подсвечены. Перенос людей между каналами перетаскиванием.
+- Все диалоги — внутри окна. Иконки — Material Icons (Google).
+- Анимации и аппаратное ускорение (GPU) отключаются в настройках; акцентный цвет выбирается.
+- Языки: русский и английский; свои — см. ниже.
 
-Download Python from the official website:
+**Голос**: PTT или активация голосом, push-to-mute, шумоподавление RNNoise, AGC, громкость каждого человека (до 200 %), проверка микрофона и динамиков, индикатор уровня.
 
-[Python 3.12.0 — Official Download](https://www.python.org/downloads/release/python-3120/)
+**Эмодзи-паки** (только на твоём клиенте)
+- `:имя:` в чате заменяется картинкой из пака. Нет такого эмодзи — `:имя:` красное, при наведении подсказка.
+- Паков может быть несколько; порядок = приоритет (верхний побеждает при конфликте имён, как в ресурспаках Minecraft). Паки включаются и выключаются, двигаются вверх и вниз.
+- Пак — `.zip` или папка с картинками `png/gif/webp/jpg`; имя файла = имя эмодзи. Необязательный `pack.json`:
+  ```json
+  {"name": "Мой пак", "author": "я", "version": "1", "emoji": {"gg": "files/gg_wide.png"}}
+  ```
+- Эмодзи вписываются по высоте строки, любая ширина допустима; сообщение из одних эмодзи показывается крупно. Анимированные (gif, webp) двигаются. Паки лежат в `~/.mambo/packs`.
 
-### Getting started
+**Вставки ссылок**
+- По умолчанию ничего не скачивается: под ссылкой кнопка **Загрузить** и предупреждение про IP и риски.
+- Настройки: размер (малый / средний / большой / оригинал), автозагрузка (выкл / доверенные сайты / всё), список доверенных доменов, кэш.
+- Картинки и гифки (gif, webp, apng → webp), видео (mp4, webm), карточки страниц (OpenGraph), страницы Tenor/Giphy/Imgur показываются прямо в чате.
+- Защита: только http(s), без частных адресов (проверяется при каждом редиректе), лимиты размера и пикселей, тип по содержимому файла, не запускается ничего.
+- Картинки, присланные другими клиентами Mumble прямо в сообщении, показываются сразу.
 
-1. Download the Mambo source code from this repository.
-2. Extract the archive into a folder of your choice.
-3. Make sure Python 3.12.0 is installed.
-4. Run `run.bat`.
+**Шифрование** (поверх обычного протокола, только между пользователями Mambo)
+- Текст шифруется перед отправкой, голос — каждый Opus-кадр. Обычный клиент и админ сервера видят набор символов и слышат шум. Алгоритм: ChaCha20-Poly1305 (шифрование с проверкой подлинности).
+- Замок рядом с микрофоном включает и выключает **отправку**; стрелка рядом выбирает ключ. Приём автоматический: расшифровывается всё, на что есть ключ.
+- Ключей несколько: общий «Mambo» (встроен в клиент) и свои. Свой ключ — это пароль: кто ввёл тот же пароль, у того тот же ключ (scrypt). Пароль передавай вручную, не через Mumble. Получатель сам подбирает подходящий ключ.
+- Нет подходящего ключа: у говорящего красный замок «нет ключа», текст заменяется заглушкой. Звук шифрования можно заглушить (по умолчанию) или заменить своим файлом (`mambo/custom/noise.wav|ogg|mp3|flac`).
+- Перед шифрованным сообщением можно писать пояснение («message is encrypted, this is not spam»; текст и включение — в настройках).
+- Границы: ключи статические (нет защиты от утечки ключа потом), общий ключ доступен любому, у кого есть Mambo; сервер видит, кто и когда говорит, ники и каналы. Накладные расходы голоса: +33 байта на кадр (~+13 кбит/с при 20 мс; 40 мс вдвое меньше, но +20 мс задержки).
 
-The launcher automatically installs the required Python dependencies and starts Mambo.
+**Статистика** (страница в сайдбаре, всё хранится локально в `~/.mambo/stats.sqlite`, отключается и стирается кнопкой): время в голосе и разговоре, звонки и самый длинный, серия дней, сообщения, эмодзи, шифрованное, с кем больше всего времени, каналы и серверы, график по дням.
 
-You can also launch the application directly using `main.py`, but I strongly recommend using `run.bat` instead.
+**Достижения** (пока только каркас): список лежит в `mambo/data/achievements.json`, выдаются вызовом `grant(id)` (условий и привязки к статистике пока нет).
+```json
+[{"id": "night_owl", "name": {"ru": "Сова", "en": "Night owl"}, "desc": {"ru": "…", "en": "…"},
+  "icon": "dark_mode", "rarity": "rare", "hidden": false}]
+```
+Иконка — имя из Material Icons; редкость: `common`, `rare`, `epic`, `legendary`; `hidden` — показывается как «???» до получения. Лишние поля (например будущее `when`) игнорируются.
 
-## Using a local server
+**Безопасность**: пароли в системном хранилище; отпечаток сертификата сервера запоминается при первом входе, смена — предупреждение; клиентский сертификат создаётся сам (для регистрации на серверах); лог `~/.mambo/mambo.log` и диагностика одной кнопкой.
 
-Mambo includes support for hosting your own Mumble server using Murmur.
+**Управление сервером** (нужны права): создание, переименование и удаление каналов, кик, бан, серверный мьют, перенос людей, список банов, зарегистрированные пользователи.
 
-To use this feature, you need to download the Mumble server software separately:
+**Прочее**: звуки событий, уведомления из чата (все / упоминания / выкл), счётчик непрочитанного, трей, автопереподключение, один экземпляр приложения, ссылки `mumble://` (регистрация в настройках), автозапуск с Windows.
 
-[Mumble — Official Downloads](https://www.mumble.info/downloads/)
+## Обновления (GitHub)
 
-After downloading the server software:
+- **Настройки → О приложении**: «Проверить», «Обновить сейчас», галочка «Автообновление», репозиторий (`владелец/название`), токен для приватного репозитория, предварительные версии.
+- **Автообновление** работает при запуске: перед стартом приложение проверяет GitHub, скачивает новую версию, ставит её и запускается уже обновлённым.
+- **Значок** обновления (в нижней панели) появляется, когда на GitHub вышла новая версия; проверка идёт раз в несколько часов, независимо от галочки. Клик открывает «О приложении».
+- **«Обновить сейчас»** скачивает версию и предлагает перезапуск (при звонке предупреждает). Если отказаться, обновление применится при следующем запуске.
+- Перед заменой файлов делается копия текущей версии в `~/.mambo/backups/` (последние 3); если замена не удалась, старая версия восстанавливается сама.
+- Не затрагиваются: `run.bat`, `mambo/custom/` (только добавляются недостающие файлы), всё в `~/.mambo`. Если изменился `requirements.txt`, зависимости ставятся при запуске (`pip install -r`, один раз на изменение).
+- **«Что нового»**: окно открывается один раз после обновления и из «О приложении». Внизу «Пропущено версий: N» (по списку версий GitHub), клик открывает список всех чейнджлогов из папки `changelogs/`.
 
-1. Extract the server files.
-2. Open Mambo and find the local server controls.
-3. Let Mambo locate the server executable automatically, or specify its location manually.
-4. Configure your server settings and start it.
+### Как выпустить версию
+1. Один раз: репозиторий на GitHub с содержимым папки проекта в корне (`main.py`, `mambo/`, `changelogs/`, `requirements.txt`, `run.bat`). Файл `.gitignore` уже есть: личные файлы из `mambo/custom/` не публикуются.
+2. Впиши репозиторий в `DEFAULT_REPO` (`mambo/core/updater.py`) или в «О приложении».
+3. Новая версия: подними `__version__` в `mambo/__init__.py` (например `0.6.0`), добавь `changelogs/0.6.0.html` (и баннер `0.6.0.png`), закоммить и запуш.
+4. На GitHub: **Releases → Draft a new release → тег `v0.6.0` (ровно как версия) → Publish**. Черновики и pre-release игнорируются. Сам архив собирать не нужно: берётся архив исходников тега. Если приложить к релизу `mambo.zip`, возьмётся он.
+5. Приватный репозиторий: каждому нужен токен (GitHub → Settings → Developer settings → fine-grained token, доступ только к этому репозиторию, права *Contents: Read*). Для друзей проще публичный репозиторий.
 
-You can manage your local server directly from Mambo, including:
+Формат чейнджлогов и список тегов: [`changelogs/README.md`](changelogs/README.md).
 
-- Starting and stopping the server.
-- Configuring its name, password, welcome message and user limit.
-- Creating, renaming and deleting channels.
-- Moving, muting, kicking and banning users.
-- Managing registered users and backups.
+## Свой язык
 
-Mambo also provides connection addresses for your local network and external connections.
+Скопируй `mambo/locales/en.json` в `~/.mambo/locales/xx.json`, поменяй `_name` и тексты (`{0}`, `{1}` — подстановки). Язык появится в настройках интерфейса. Нет ключа — берётся английский.
 
-**Note:** If you want friends outside your local network to connect, you may need to configure port forwarding on your router or use a VPN.
+## Тесты
 
-## Additional encryption
+```
+pip install pytest
+pytest tests/
+```
+Проверяют разбор сообщений, эмодзи-паки (приоритеты, защита архивов), вставки (лимиты, блокировка частных адресов) и полноту локализации.
 
-Mambo features an additional encryption layer that works between Mambo clients.
+## Структура
 
-It supports both text and voice encryption:
+- `main.py` — запуск
+- `mambo/controller.py` — мост между ядром и QML (свойства, модели, слоты)
+- `mambo/core/` — подключение, локальный сервер, эмодзи, вставки, безопасность, локализация, хоткеи
+- `mambo/audio/` — движок голоса, звуки событий
+- `mambo/qml/` — интерфейс. После добавления файла: `python tools_qmldir.py`
+- `mambo/locales/` — языки
 
-- Text messages are encrypted before being sent to the server.
-- Voice communication is encrypted frame by frame.
-- Multiple encryption keys can be used.
-- Users can create their own keys using a shared password.
+## Планы
 
-Regular Mumble clients cannot decode Mambo-encrypted messages or voice communication.
-
-**Important:** This is an additional layer of encryption, not a replacement for a complete security solution. Encryption keys are static, and the server can still observe connection metadata such as usernames, channels and activity times.
-
-## Emoji packs
-
-Mambo supports custom emoji packs that are stored locally on each client.
-
-You can import packs from ZIP archives or folders containing image files. Multiple packs can be enabled simultaneously, with a configurable priority order.
-
-This means you can have your own collection of emoji without requiring other users or the server to install anything.
-
-## Statistics
-
-Mambo keeps local statistics about your activity, including:
-
-- Time spent in voice channels.
-- Time spent speaking and listening.
-- Number of calls and messages.
-- Favourite servers, channels and emoji.
-- Voice and text encryption activity.
-- Daily activity charts.
-
-Statistics are stored locally and can be disabled or deleted at any time.
-
-## Localization
-
-Mambo currently supports English and Russian.
-
-Custom translations can also be added using the localization files.
-
-## Troubleshooting
-
-If Mambo fails to start or behaves unexpectedly:
-
-1. Make sure Python 3.12.0 is installed.
-2. Try launching the application through `run.bat`.
-3. Check `mambo.log` for diagnostic information.
-4. Use the built-in diagnostic tools if available.
-
-If you encounter a problem, consider reporting it in the repository's Issues section.
-
----
-
-**MAMBO-MAMBO!**
+См. [ROADMAP.md](ROADMAP.md).

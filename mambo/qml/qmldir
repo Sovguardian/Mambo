@@ -1,0 +1,61 @@
+AchievementsPage 1.0 AchievementsPage.qml
+singleton Actions 1.0 Actions.qml
+Avatar 1.0 Avatar.qml
+BrowserDialog 1.0 BrowserDialog.qml
+Btn 1.0 Btn.qml
+CertChangedDialog 1.0 CertChangedDialog.qml
+ChannelPage 1.0 ChannelPage.qml
+ChannelTree 1.0 ChannelTree.qml
+ChatView 1.0 ChatView.qml
+Check 1.0 Check.qml
+Composer 1.0 Composer.qml
+ConfirmDialog 1.0 ConfirmDialog.qml
+ConnectDialog 1.0 ConnectDialog.qml
+Cut 1.0 Cut.qml
+DialogFrame 1.0 DialogFrame.qml
+DialogHost 1.0 DialogHost.qml
+Drop 1.0 Drop.qml
+EmbedView 1.0 EmbedView.qml
+EmbedWarnDialog 1.0 EmbedWarnDialog.qml
+EmojiPicker 1.0 EmojiPicker.qml
+Field 1.0 Field.qml
+HomePage 1.0 HomePage.qml
+Icon 1.0 Icon.qml
+IconBtn 1.0 IconBtn.qml
+KeyCap 1.0 KeyCap.qml
+singleton L 1.0 L.qml
+LightboxDialog 1.0 LightboxDialog.qml
+Main 1.0 Main.qml
+MessageBody 1.0 MessageBody.qml
+MessageDelegate 1.0 MessageDelegate.qml
+PopMenu 1.0 PopMenu.qml
+PromptDialog 1.0 PromptDialog.qml
+singleton S 1.0 S.qml
+SPage 1.0 SPage.qml
+SRow 1.0 SRow.qml
+SectionLabel 1.0 SectionLabel.qml
+Seg 1.0 Seg.qml
+ServerDialog 1.0 ServerDialog.qml
+SetAbout 1.0 SetAbout.qml
+SetAudio 1.0 SetAudio.qml
+SetChat 1.0 SetChat.qml
+SetCrypto 1.0 SetCrypto.qml
+SetEmoji 1.0 SetEmoji.qml
+SetKeys 1.0 SetKeys.qml
+SetSecurity 1.0 SetSecurity.qml
+SetUi 1.0 SetUi.qml
+SettingsDialog 1.0 SettingsDialog.qml
+Sidebar 1.0 Sidebar.qml
+Slide 1.0 Slide.qml
+SpeakerCard 1.0 SpeakerCard.qml
+StatsPage 1.0 StatsPage.qml
+singleton Theme 1.0 Theme.qml
+Tip 1.0 Tip.qml
+Toasts 1.0 Toasts.qml
+ToolsDialog 1.0 ToolsDialog.qml
+singleton Ui 1.0 Ui.qml
+UserBar 1.0 UserBar.qml
+VideoEmbed 1.0 VideoEmbed.qml
+VoiceStrip 1.0 VoiceStrip.qml
+VolumeDialog 1.0 VolumeDialog.qml
+WhatsNewDialog 1.0 WhatsNewDialog.qml
