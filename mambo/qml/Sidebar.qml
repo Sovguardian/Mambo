@@ -42,11 +42,12 @@ Item {
             Row {
                 anchors { left: parent.left; leftMargin: 24; verticalCenter: parent.verticalCenter } spacing: 12
                 Item {
-                    width: logoBox.egg ? Math.max(30, Math.min(120, 56 * pic.implicitWidth / Math.max(1, pic.implicitHeight))) : 30
+                    width: logoBox.egg ? Math.max(30, Math.min(120, 56 * pic.implicitWidth / Math.max(1, pic.implicitHeight))) : 52
                     height: 56; anchors.verticalCenter: parent.verticalCenter
-                    Item { visible: !logoBox.egg; width: 30; height: 30; anchors.centerIn: parent
-                        Cut { anchors.fill: parent; fill: Theme.accent; cut: 9; cutTR: false; cutBL: true }
-                        Text { anchors.centerIn: parent; text: "M"; color: "white"; font.family: Theme.font; font.weight: Font.Black; font.pixelSize: 18 } }
+                    // the mark, painted in the accent colour by the "logo" image provider (python side)
+                    Image { visible: !logoBox.egg; anchors.fill: parent; fillMode: Image.PreserveAspectFit; smooth: true
+                            source: "image://logo/" + String(S.get("ui.accent", "#ff3b4e")).replace("#", "")
+                            sourceSize.height: 112 }
                     AnimatedImage { id: pic; visible: logoBox.egg; anchors.fill: parent; source: logoBox.egg ? app.eggImage : ""
                                     fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true }
                 }

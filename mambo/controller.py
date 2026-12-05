@@ -18,7 +18,7 @@ from PyQt6.QtGui import QDesktopServices, QGuiApplication
 from mambo import __version__
 from mambo.audio import sounds
 from mambo.config import Config
-from mambo.core import security, publist, richtext, crypto, updater
+from mambo.core import security, publist, richtext, crypto, updater, console, lan
 from mambo.core.address import parse_address
 from mambo.core.connection import ConnectionManager
 from mambo.core.achievements import Achievements
@@ -40,7 +40,7 @@ PROPS = [
     ("statusText", str, ""), ("rtt", float, -1.0), ("localRunning", bool, False), ("localPort", int, 64738),
     ("localLink", str, ""), ("settingsRev", int, 0), ("locRev", int, 0), ("unread", int, 0),
     ("chatTarget", str, ""), ("chatTargetSession", int, -1), ("windowActive", bool, True), ("typing", bool, False),
-    ("externalIp", str, ""), ("browserState", str, "idle"), ("packList", "QVariantList", []),
+    ("externalIp", str, ""), ("browserState", str, "idle"), ("lanState", str, "idle"), ("packList", "QVariantList", []),
     ("languages", "QVariantList", []), ("testing", bool, False), ("serverBinary", str, ""),
     ("superuserPassword", str, ""), ("keyring", bool, False), ("certHash", str, ""),
     ("trustedServers", "QVariantList", []), ("emojiRev", int, 0), ("version", str, __version__),
@@ -51,6 +51,7 @@ PROPS = [
     ("achievementsDone", int, 0), ("achievementsTotal", int, 0),
     ("updateAvailable", str, ""), ("updateState", str, "idle"), ("updateProgress", float, -1.0), ("updatePending", str, ""),
     ("updateChecked", float, 0.0), ("updateTokenSet", bool, False), ("updateErrorText", str, ""),
+    ("audioInputs", "QVariantList", []), ("audioOutputs", "QVariantList", []),
 ]
 
 
@@ -79,8 +80,10 @@ class Controller(QObject):
     _updProgress = pyqtSignal(float)
     _updDone = pyqtSignal(str, str)                        # staged version | '', error key
     showRequested = pyqtSignal()
+    _devsDone = pyqtSignal(dict)
     _probeDone = pyqtSignal(dict, dict)
     _browserDone = pyqtSignal(list, str)
+    _lanDone = pyqtSignal(list)
     _ipDone = pyqtSignal(str)
 
     for _n, _t, _d in PROPS:
@@ -109,6 +112,7 @@ class Controller(QObject):
         self.recents = DictModel(["name", "host", "port"], self)
         self.favorites = DictModel(["name", "host", "port"], self)
         self.browser = DictModel(["name", "host", "port", "country", "users"], self)
+        self.lan = DictModel(["name", "host", "port", "users"], self)
         self.bans = DictModel(["idx", "address", "mask", "name", "reason", "start"], self)
         self.registered = DictModel(["user_id", "name", "last_seen"], self)
 
@@ -146,8 +150,10 @@ class Controller(QObject):
         self.server.state_changed.connect(self._on_server_state)
         self.emoji.changed.connect(self._on_emoji_changed)
         self.embeds.patched.connect(self._on_embed)
+        self._devsDone.connect(self._on_devices)
         self._probeDone.connect(self._after_probe)
         self._browserDone.connect(self._on_browser)
+        self._lanDone.connect(self._on_lan)
         self._ipDone.connect(self._on_ip)
 
         self._timer = QTimer(self)
@@ -169,6 +175,7 @@ class Controller(QObject):
         self._load_keys()
         self._refresh_ach()
         self._refresh_static()
+        self._watch_devices()
 
     # ---------- helpers ----------
 
@@ -278,18 +285,34 @@ class Controller(QObject):
             self._refresh_ach()
         elif key.startswith(("audio.", "crypto.")):
             self.conn.engine.reload()
+            if key in ("audio.input_device", "audio.output_device"):
+                self.conn.engine.restart_audio()
+                if key == "audio.input_device" and self._monitor:
+                    self.micTest(True)
             if key.startswith("crypto."):
                 self._apply_meme()
+        elif key == "ui.accent":
+            self._apply_accent_icons(value)
+        elif key == "ui.show_console":
+            console.set_visible(bool(value))
         elif key.startswith("hotkeys."):
             self._apply_hotkeys()
         elif key == "ui.protocol":
-            security.register_protocol(bool(value), f'"{sys.executable}" "{Path(sys.argv[0]).resolve()}" "%1"')
+            security.register_protocol(bool(value), f'"{console.gui_python()}" "{Path(sys.argv[0]).resolve()}" "%1"')
         elif key == "ui.autostart":
-            security.set_autostart(bool(value), f'"{sys.executable}" "{Path(sys.argv[0]).resolve()}"')
+            security.set_autostart(bool(value), f'"{console.gui_python()}" "{Path(sys.argv[0]).resolve()}"')
         elif key.startswith("server."):
             self._set("localPort", self.server.port)
             self._update_link()
         self._bump()
+
+    def _apply_accent_icons(self, accent: str):
+        from PyQt6.QtWidgets import QApplication
+        from mambo.branding import make_icon
+        icon = make_icon(accent)
+        QApplication.instance().setWindowIcon(icon)
+        if self.tray:
+            self.tray.setIcon(icon)
 
     def _apply_hotkeys(self):
         g = self.config.get
@@ -935,22 +958,77 @@ class Controller(QObject):
                 self._browserDone.emit([], str(e))
         threading.Thread(target=run, daemon=True).start()
 
+    @pyqtSlot()
+    def scanLan(self):
+        if self._v["lanState"] == "loading":
+            return
+        self._set("lanState", "loading")
+        extra = [("127.0.0.1", self.server.port, self.t("browser.lan_local"))] if self._v.get("localRunning") else []
+
+        def run():
+            try:
+                self._lanDone.emit(lan.scan(extra=extra))
+            except Exception as e:
+                logger.warning("LAN scan failed: %s", e)
+                self._lanDone.emit([])
+        threading.Thread(target=run, daemon=True).start()
+
+    def _on_lan(self, servers: list):
+        self.lan.set_rows(servers)
+        self._set("lanState", "ready")
+
     def _on_browser(self, servers: list, err: str):
         self.browser.set_rows(servers)
         self._set("browserState", "error" if err else "ready")
 
     # ---------- audio test ----------
 
-    @pyqtSlot(result="QVariantMap")
-    def audioDevices(self):
+    def _watch_devices(self):
+        """Keep audioInputs/audioOutputs current: rescan (debounced) whenever Qt reports a device change."""
+        self._scanning = self._rescan = False
+        self._dev_timer = QTimer(self)
+        self._dev_timer.setSingleShot(True)
+        self._dev_timer.setInterval(700)             # plugging in a headset fires several events
+        self._dev_timer.timeout.connect(self.refreshDevices)
         try:
-            import sounddevice as sd
-            devs = sd.query_devices()
+            from PyQt6.QtMultimedia import QMediaDevices
+            self._media_devices = QMediaDevices(self)
+            self._media_devices.audioInputsChanged.connect(lambda: self._dev_timer.start())
+            self._media_devices.audioOutputsChanged.connect(lambda: self._dev_timer.start())
         except Exception:
-            return {"inputs": [], "outputs": []}
-        ins = [f"{d['name']} ({i})" for i, d in enumerate(devs) if d["max_input_channels"] > 0]
-        outs = [f"{d['name']} ({i})" for i, d in enumerate(devs) if d["max_output_channels"] > 0]
-        return {"inputs": ins, "outputs": outs}
+            logger.warning("QMediaDevices unavailable, polling audio devices")
+            self._dev_poll = QTimer(self)
+            self._dev_poll.timeout.connect(self.refreshDevices)
+            self._dev_poll.start(5000)
+        self.refreshDevices()
+
+    @pyqtSlot()
+    def refreshDevices(self):
+        if self._scanning:
+            self._rescan = True
+            return
+        self._scanning = True
+
+        def run():
+            from mambo.audio import devices
+            self._devsDone.emit(devices.scan_fresh())
+        threading.Thread(target=run, daemon=True).start()
+
+    def _on_devices(self, found: dict):
+        self._scanning = False
+        self._set("audioInputs", found["inputs"])
+        self._set("audioOutputs", found["outputs"])
+        for key, names in (("audio.input_device", found["inputs"]), ("audio.output_device", found["outputs"])):
+            cur = self.config.get(key)
+            if cur and cur not in names:             # old format "Name (3)" -> "Name"
+                from mambo.audio.devices import LEGACY
+                plain = LEGACY.sub("", cur)
+                if plain != cur and plain in names:
+                    self.config.set(key, plain)
+                    self._bump()
+        if self._rescan:
+            self._rescan = False
+            self.refreshDevices()
 
     @pyqtSlot(bool)
     def micTest(self, on: bool):
@@ -1384,5 +1462,6 @@ class Controller(QObject):
     recentModel = pyqtProperty(QObject, lambda s: s.recents, constant=True)
     favoritesModel = pyqtProperty(QObject, lambda s: s.favorites, constant=True)
     browserModel = pyqtProperty(QObject, lambda s: s.browser, constant=True)
+    lanModel = pyqtProperty(QObject, lambda s: s.lan, constant=True)
     bansModel = pyqtProperty(QObject, lambda s: s.bans, constant=True)
     registeredModel = pyqtProperty(QObject, lambda s: s.registered, constant=True)

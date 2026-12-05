@@ -373,7 +373,8 @@ def _record_error(e: Exception):
 def relaunch(wait: bool = True):
     """Start a fresh process of the app (with a clean module state)."""
     env = dict(os.environ, MAMBO_RELAUNCHED="1")
-    args = [sys.executable, str(APP_ROOT / "main.py"), *sys.argv[1:]]
+    from mambo.core import console
+    args = [console.gui_python(), str(APP_ROOT / "main.py"), *sys.argv[1:]]
     if wait:
         sys.exit(subprocess.call(args, env=env))
     subprocess.Popen(args, env=dict(env, MAMBO_RESTART="1"), cwd=str(APP_ROOT))

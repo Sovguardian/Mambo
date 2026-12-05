@@ -20,6 +20,8 @@ SPage {
     SRow { label: L.t("ui.tray"); Check { checked: S.get("ui.close_to_tray", false); onToggled: (v) => S.set("ui.close_to_tray", v) } }
     SRow { label: L.t("ui.autostart"); Check { checked: S.get("ui.autostart", false); onToggled: (v) => S.set("ui.autostart", v) } }
     SRow { label: L.t("ui.protocol"); hint: L.t("ui.protocol_hint"); Check { checked: S.get("ui.protocol", false); onToggled: (v) => S.set("ui.protocol", v) } }
+    SRow { visible: Qt.platform.os === "windows"; label: L.t("ui.console"); hint: L.t("ui.console_hint")
+           Check { checked: S.get("ui.show_console", false); onToggled: (v) => S.set("ui.show_console", v) } }
     SRow { label: L.t("ui.reconnect"); Check { checked: S.get("ui.auto_reconnect", true); onToggled: (v) => S.set("ui.auto_reconnect", v) } }
     SRow { label: L.t("ui.autoconnect"); hint: L.t("ui.autoconnect_hint"); Check { checked: S.get("ui.autoconnect", false); onToggled: (v) => S.set("ui.autoconnect", v) } }
 }

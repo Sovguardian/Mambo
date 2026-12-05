@@ -4,16 +4,17 @@ import QtQuick.Layouts
 SPage {
     id: pg
     title: L.t("set.audio")
-    property var devs: ({ inputs: [], outputs: [] })
-    Component.onCompleted: devs = app.audioDevices()
+    readonly property var ins: Ui.withSaved(app.audioInputs, S.get("audio.input_device", null))
+    readonly property var outs: Ui.withSaved(app.audioOutputs, S.get("audio.output_device", null))
+    Component.onCompleted: app.refreshDevices()
     function idx(list, cur) { var i = list.indexOf(cur); return i < 0 ? 0 : i + 1 }
 
-    SRow { label: L.t("audio.input"); Drop { width: 300; model: ["—  " + L.t("common.default")].concat(pg.devs.inputs)
-            currentIndex: pg.idx(pg.devs.inputs, S.get("audio.input_device", null))
-            onActivated: (i) => S.set("audio.input_device", i === 0 ? null : pg.devs.inputs[i - 1]) } }
-    SRow { label: L.t("audio.output"); Drop { width: 300; model: ["—  " + L.t("common.default")].concat(pg.devs.outputs)
-            currentIndex: pg.idx(pg.devs.outputs, S.get("audio.output_device", null))
-            onActivated: (i) => S.set("audio.output_device", i === 0 ? null : pg.devs.outputs[i - 1]) } }
+    SRow { label: L.t("audio.input"); Drop { width: 300; model: ["—  " + L.t("common.default")].concat(pg.ins)
+            currentIndex: pg.idx(pg.ins, S.get("audio.input_device", null))
+            onActivated: (i) => S.set("audio.input_device", i === 0 ? null : pg.ins[i - 1]) } }
+    SRow { label: L.t("audio.output"); Drop { width: 300; model: ["—  " + L.t("common.default")].concat(pg.outs)
+            currentIndex: pg.idx(pg.outs, S.get("audio.output_device", null))
+            onActivated: (i) => S.set("audio.output_device", i === 0 ? null : pg.outs[i - 1]) } }
     SRow { label: L.t("audio.test"); hint: L.t("audio.test_hint")
         Row { spacing: 8
             Btn { icon: app.testing ? "stop" : "mic"; text: app.testing ? L.t("common.stop") : L.t("audio.test_mic"); kind: app.testing ? "danger" : "secondary"; onClicked: app.micTest(!app.testing) }

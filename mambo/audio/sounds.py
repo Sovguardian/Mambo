@@ -38,7 +38,7 @@ def play(config, name):
     vol = 0.35 * config.get("audio.output_volume", 1.0)
     try:
         data = (_wave(name) * 32767 * vol).clip(-32768, 32767).astype(np.int16)
-        sd.play(data, RATE, device=device_index(config.get("audio.output_device")))
+        sd.play(data, RATE, device=device_index(config.get("audio.output_device"), "output"))
     except Exception:
         pass  # sounds are never worth an error popup
 
@@ -63,6 +63,6 @@ def play_clip(config, clip, volume: float = 1.0):
         return
     try:
         vol = volume * config.get("audio.output_volume", 1.0)
-        sd.play((clip * vol).clip(-32768, 32767).astype(np.int16), RATE, device=device_index(config.get("audio.output_device")))
+        sd.play((clip * vol).clip(-32768, 32767).astype(np.int16), RATE, device=device_index(config.get("audio.output_device"), "output"))
     except Exception:
         pass

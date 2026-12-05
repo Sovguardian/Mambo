@@ -1,26 +1,9 @@
-"""System tray icon (generated, no asset files)."""
+"""System tray icon."""
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
+from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
 
-
-def make_icon(accent: str = "#ff3b4e") -> QIcon:
-    pm = QPixmap(64, 64)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setBrush(QColor(accent))
-    p.setPen(Qt.PenStyle.NoPen)
-    p.drawRoundedRect(2, 2, 60, 60, 14, 14)
-    p.setPen(QColor("white"))
-    f = QFont()
-    f.setPixelSize(40)
-    f.setBold(True)
-    p.setFont(f)
-    p.drawText(pm.rect(), Qt.AlignmentFlag.AlignCenter, "M")
-    p.end()
-    return QIcon(pm)
+from mambo.branding import make_icon
 
 
 class Tray(QSystemTrayIcon):
@@ -29,9 +12,9 @@ class Tray(QSystemTrayIcon):
     deafen_requested = pyqtSignal()
     quit_requested = pyqtSignal()
 
-    def __init__(self, t, parent=None):
+    def __init__(self, t, accent="#ff3b4e", parent=None):
         """t: translate function (key -> text)."""
-        super().__init__(make_icon(), parent)
+        super().__init__(make_icon(accent), parent)
         self.setToolTip("Mambo")
         menu = QMenu()
         menu.addAction("Mambo", self.show_requested.emit)

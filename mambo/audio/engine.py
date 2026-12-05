@@ -5,7 +5,6 @@ frame when we are transmitting and b"" otherwise (the sender then ends the talk
 with a terminator packet by itself).
 """
 
-import re
 import time
 import logging
 import threading
@@ -13,6 +12,8 @@ from collections import deque
 
 import numpy as np
 from pymumble_rev.opus import Decoder
+
+from mambo.audio import devices
 
 try:
     import sounddevice as sd
@@ -35,10 +36,9 @@ RX_TIMEOUT = 0.5       # s without packets -> speaker is considered silent
 NS_MIX = {0: 0.0, 1: 0.5, 2: 0.8, 3: 1.0}
 
 
-def device_index(text):
-    """'Mic name (3)' -> 3, None/'Default' -> None."""
-    m = re.search(r"\((\d+)\)$", text or "")
-    return int(m.group(1)) if m else None
+def device_index(name, kind):
+    """Saved device name -> PortAudio index; None = system default (also if the device is gone)."""
+    return devices.resolve(name, kind)
 
 
 class AudioEngine:
@@ -72,6 +72,8 @@ class AudioEngine:
         self._hold = 0
         self._sending = False
         self._streams = []
+        self._stream_lock = threading.RLock()
+        self._running = False
         self._dn = None
         self._agc = 1.0
         self._ns_warned = False
@@ -103,32 +105,62 @@ class AudioEngine:
         if sd is None:
             self.on_error("Audio unavailable: PortAudio / sounddevice not found")
             return
-        try:
-            self._streams = [
-                sd.InputStream(
-                    samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME,
-                    device=device_index(self.config.get("audio.input_device")),
-                    callback=self._on_input),
-                sd.OutputStream(
-                    samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME,
-                    device=device_index(self.config.get("audio.output_device")),
-                    callback=self._on_output),
-            ]
+        self._running = True
+        self._open_streams()
+
+    def restart_audio(self):
+        """Apply a changed input/output device mid-call, no reconnect."""
+        if self._running:
+            self._open_streams()
+
+    def _open_streams(self):
+        with self._stream_lock:
+            self._close_streams()
+            err = None
+            for attempt in (0, 1):
+                if attempt:
+                    devices.refresh()       # the default device may have changed since launch
+                streams = []
+                try:
+                    streams.append(sd.InputStream(
+                        samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME,
+                        device=device_index(self.config.get("audio.input_device"), "input"),
+                        callback=self._on_input))
+                    streams.append(sd.OutputStream(
+                        samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME,
+                        device=device_index(self.config.get("audio.output_device"), "output"),
+                        callback=self._on_output))
+                    for s in streams:
+                        s.start()
+                except Exception as e:
+                    err = e
+                    for s in streams:
+                        try:
+                            s.close()
+                        except Exception:
+                            pass
+                    continue
+                self._streams = streams
+                devices.hold()
+                return
+            logger.error("Audio start failed: %s", err)
+            self.on_error(f"Аудио не запустилось: {err}")
+
+    def _close_streams(self):
+        with self._stream_lock:
+            if self._streams:
+                devices.release()
             for s in self._streams:
-                s.start()
-        except Exception as e:
-            logger.exception("Audio start failed")
-            self.stop()
-            self.on_error(f"Аудио не запустилось: {e}")
+                try:
+                    s.stop()
+                    s.close()
+                except Exception:
+                    pass
+            self._streams = []
 
     def stop(self):
-        for s in self._streams:
-            try:
-                s.stop()
-                s.close()
-            except Exception:
-                pass
-        self._streams = []
+        self._running = False
+        self._close_streams()
         self.level = 0.0
         with self._lock:
             self._buffers.clear()
@@ -285,14 +317,16 @@ class LevelMonitor:
         self._gain = gain
         self._stream = sd.InputStream(
             samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME,
-            device=device_index(device_text), callback=self._cb)
+            device=device_index(device_text, "input"), callback=self._cb)
         self._stream.start()
+        devices.hold()
 
     def _cb(self, indata, frames, time_info, status):
         rms = float(np.sqrt(np.mean((indata[:, 0].astype(np.float32) * self._gain) ** 2)))
         self.level = min(1.0, rms / 8000)
 
     def stop(self):
+        devices.release()
         self._stream.stop()
         self._stream.close()
 
@@ -303,4 +337,4 @@ def beep(device_text, volume=1.0, freq=523.0, ms=350):
         raise RuntimeError("sounddevice unavailable")
     t = np.arange(int(RATE * ms / 1000)) / RATE
     wave = (np.sin(2 * np.pi * freq * t) * 8000 * volume * np.hanning(len(t))).astype(np.int16)
-    sd.play(wave, RATE, device=device_index(device_text))
+    sd.play(wave, RATE, device=device_index(device_text, "output"))

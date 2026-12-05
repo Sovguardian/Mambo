@@ -13,8 +13,8 @@ Popup {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     width: 244
 
-    function show(list, callback, px, py) {
-        items = list; cb = callback
+    function show(list, callback, px, py, w) {
+        items = list; cb = callback; width = w || 244
         x = Math.max(8, Math.min(px, Overlay.overlay.width - width - 8))
         open()
         y = Math.max(8, Math.min(py, Overlay.overlay.height - implicitHeight - 8))
@@ -47,6 +47,7 @@ Popup {
                     Icon { name: modelData.icon || ""; size: 18; color: modelData.danger ? Theme.bad : Theme.text2
                            anchors.verticalCenter: parent.verticalCenter }
                     Text { text: modelData.text || ""; color: modelData.danger ? Theme.bad : Theme.text
+                           width: Math.min(implicitWidth, m.width - 12 - 10 - 18 - 10 - 30); elide: Text.ElideRight
                            font.family: Theme.font; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
                 }
                 Icon { visible: !!modelData.checked; name: "check"; size: 18; color: Theme.accent

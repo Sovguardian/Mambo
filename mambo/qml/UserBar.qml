@@ -7,6 +7,27 @@ Item {
     Rectangle { anchors.fill: parent; color: Theme.bg2 }
     Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.line }
 
+    // arrow next to mic / headset: pick the audio device (the list is live, see Controller.refreshDevices)
+    function deviceMenu(anchor, input) {
+        app.refreshDevices()
+        var key = input ? "audio.input_device" : "audio.output_device", icon = input ? "mic" : "volume_up"
+        var list = input ? app.audioInputs : app.audioOutputs, cur = S.get(key, null)
+        var items = [{ text: L.t(input ? "audio.input" : "audio.output"), header: true },
+                     { text: L.t("audio.default_device"), icon: "computer", id: "__default", checked: !cur }]
+        for (var i = 0; i < list.length; i++)
+            items.push({ text: list[i], icon: icon, id: list[i], checked: list[i] === cur })
+        if (cur && list.indexOf(cur) < 0)
+            items.push({ text: cur + " — " + L.t("audio.missing"), icon: icon, id: cur, checked: true, disabled: true })
+        items.push({ sep: true }); items.push({ text: L.t("audio.settings"), icon: "settings", id: "__settings" })
+        var h = 12
+        for (var j = 0; j < items.length; j++) h += items[j].sep ? 9 : 34
+        var p = anchor.mapToItem(null, 0, 0)
+        Ui.menu.show(items, function (id) {
+            if (id === "__settings") Ui.dialogs.open("Settings", { page: 0 })
+            else S.set(key, id === "__default" ? null : id)
+        }, p.x - 280, p.y - h - 6, 320)
+    }
+
     RowLayout {
         anchors { fill: parent; leftMargin: 18; rightMargin: 14 } spacing: 12
         Avatar { size: 38; name: app.connected ? app.username : "?"; talking: false }
@@ -29,8 +50,16 @@ Item {
             Rectangle { visible: S.get("audio.vad_enabled", false); x: parent.width * Math.min(1, S.get("audio.vad_threshold", 0.015) * 32768 / 8000)
                         width: 2; height: parent.height; color: "white"; opacity: 0.7 }
         }
-        IconBtn { name: app.muted ? "mic_off" : "mic"; active: app.muted; tint: Theme.text; tip: L.t("user.mute"); onClicked: app.toggleMute() }
-        IconBtn { name: app.deafened ? "headset_off" : "headset"; active: app.deafened; tint: Theme.text; tip: L.t("user.deafen"); onClicked: app.toggleDeafen() }
+        Row {
+            spacing: 0
+            IconBtn { name: app.muted ? "mic_off" : "mic"; active: app.muted; tint: Theme.text; tip: L.t("user.mute"); onClicked: app.toggleMute() }
+            IconBtn { id: micArrow; width: 22; size: 16; name: "expand_more"; tip: L.t("audio.pick_input"); onClicked: ub.deviceMenu(micArrow, true) }
+        }
+        Row {
+            spacing: 0
+            IconBtn { name: app.deafened ? "headset_off" : "headset"; active: app.deafened; tint: Theme.text; tip: L.t("user.deafen"); onClicked: app.toggleDeafen() }
+            IconBtn { id: outArrow; width: 22; size: 16; name: "expand_more"; tip: L.t("audio.pick_output"); onClicked: ub.deviceMenu(outArrow, false) }
+        }
         Row {
             spacing: 0
             IconBtn { name: app.encryptOn ? "lock" : "lock_open"; active: app.encryptOn; tint: Theme.text

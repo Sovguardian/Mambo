@@ -33,6 +33,8 @@ def create_engine(controller, family: str):
     engine = QQmlApplicationEngine()
     engine.warnings_log = []
     engine.warnings.connect(lambda ws: engine.warnings_log.extend(w.toString() for w in ws))
+    from mambo.branding import LogoProvider
+    engine.addImageProvider("logo", LogoProvider())
     ctx = engine.rootContext()
     ctx.setContextProperty("app", controller)
     ctx.setContextProperty("uiFont", family)
@@ -52,7 +54,9 @@ def run(argv: list[str]) -> int:
     from mambo.config import Config
     from mambo.controller import Controller
     from mambo.core import security
-    from mambo.tray import Tray, make_icon
+    from mambo.branding import make_icon
+    from mambo.core import console
+    from mambo.tray import Tray
 
     security.setup_logging()
     link = next((a for a in argv[1:] if a.startswith("mumble://")), "")
@@ -61,7 +65,6 @@ def run(argv: list[str]) -> int:
     app = QApplication(argv)
     app.setApplicationName("Mambo")
     app.setOrganizationName("Mambo")
-    app.setWindowIcon(make_icon())
     app.setQuitOnLastWindowClosed(False)          # the tray keeps us alive; Controller.shutdown() quits
 
     if os.environ.get("MAMBO_RESTART"):            # restarted by the updater: wait until the old instance is gone
@@ -84,13 +87,16 @@ def run(argv: list[str]) -> int:
     server.listen(SINGLE_NAME)
 
     cfg = Config()
+    accent = cfg.get("ui.accent", "#ff3b4e")
+    app.setWindowIcon(make_icon(accent))
+    console.apply(bool(cfg.get("ui.show_console", False)))
     if not cfg.get("ui.gpu", True):
         QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Software)
 
     family = load_fonts()
     ctrl = Controller(cfg)
     if QSystemTrayIcon.isSystemTrayAvailable():
-        tray = Tray(ctrl.t)
+        tray = Tray(ctrl.t, accent)
         tray.show_requested.connect(ctrl.showRequested)
         tray.mute_requested.connect(ctrl.toggleMute)
         tray.deafen_requested.connect(ctrl.toggleDeafen)

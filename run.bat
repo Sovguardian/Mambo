@@ -20,6 +20,13 @@ if errorlevel 1 (
     )
 )
 
+rem pythonw = no console window. Logs: %USERPROFILE%\.mambo\mambo.log, or Settings > Interface > Show console.
+where pythonw >nul 2>&1
+if not errorlevel 1 (
+    start "" pythonw main.py
+    exit /b 0
+)
+
 echo Starting Mambo...
 python main.py
 if errorlevel 1 (

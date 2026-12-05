@@ -7,10 +7,11 @@ DialogFrame {
     title: L.t("nav.browser")
     property string tab: "public"
     Component.onCompleted: if (app.browserState === "idle") app.loadBrowser()
+    onTabChanged: if (tab === "lan" && app.lanState !== "loading") app.scanLan()
 
     ColumnLayout {
         anchors.fill: parent; spacing: 12
-        Seg { options: [{ v: "public", label: L.t("browser.public") }, { v: "favs", label: L.t("browser.favorites") }, { v: "manual", label: L.t("browser.manual") }]
+        Seg { options: [{ v: "public", label: L.t("browser.public") }, { v: "lan", label: L.t("browser.lan") }, { v: "favs", label: L.t("browser.favorites") }, { v: "manual", label: L.t("browser.manual") }]
               value: d.tab; onPicked: (v) => d.tab = v }
 
         // public list
@@ -40,6 +41,30 @@ DialogFrame {
                        text: app.browserState === "loading" ? L.t("browser.loading") : app.browserState === "error" ? L.t("browser.error") : ""
                        color: Theme.text3; font.family: Theme.font; font.pixelSize: 13 }
             }
+        }
+
+        // local network
+        ColumnLayout { visible: d.tab === "lan"; Layout.fillWidth: true; Layout.fillHeight: true; spacing: 10
+            RowLayout { spacing: 8
+                Item { Layout.fillWidth: true }
+                Btn { icon: "refresh"; text: L.t("browser.refresh"); onClicked: app.scanLan() } }
+            Item { Layout.fillWidth: true; Layout.fillHeight: true
+                ListView { id: lanList; anchors.fill: parent; clip: true; model: app.lanModel; spacing: 2
+                    delegate: Item { width: lanList.width; height: 46
+                        Rectangle { anchors.fill: parent; color: lma.containsMouse ? Theme.bg3 : "transparent"; radius: 3 }
+                        Text { x: 12; width: parent.width * 0.40; anchors.verticalCenter: parent.verticalCenter; text: model.name; elide: Text.ElideRight
+                               color: Theme.text; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text { x: parent.width * 0.44; width: parent.width * 0.28; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
+                               text: model.host + ":" + model.port; color: Theme.text3; font.family: Theme.font; font.pixelSize: 12 }
+                        Text { x: parent.width * 0.74; width: 60; anchors.verticalCenter: parent.verticalCenter; text: model.users; color: Theme.text2; font.family: Theme.font; font.pixelSize: 12 }
+                        Row { anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                            IconBtn { name: "star_border"; tip: L.t("browser.add_fav"); onClicked: app.addFavorite(model.name, model.host, model.port) }
+                            IconBtn { name: "login"; tip: L.t("nav.connect"); onClicked: { app.connectServer(model.host, model.port); d.done(true) } } }
+                        MouseArea { id: lma; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton } } }
+                Text { anchors.centerIn: parent; visible: app.lanState === "loading" || (app.lanState === "ready" && lanList.count === 0)
+                       width: parent.width - 40; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                       text: app.lanState === "loading" ? L.t("browser.scanning") : L.t("browser.lan_empty")
+                       color: Theme.text3; font.family: Theme.font; font.pixelSize: 13 } }
         }
 
         // favorites

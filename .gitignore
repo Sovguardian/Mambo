@@ -5,3 +5,6 @@ __pycache__/
 venv/
 
 # personal files of the author (not published, never overwritten by updates)
+mambo/custom/logo.*
+mambo/custom/sound.*
+mambo/custom/noise.*
